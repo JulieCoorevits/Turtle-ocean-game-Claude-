@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Turtle Ocean Swimming Game</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(180deg, #87CEEB 0%, #4682B4 50%, #191970 100%);
+            font-family: 'Courier New', monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        
+        .game-container {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+        
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+        }
+        
+        #gameCanvas {
+            border: 3px solid #2E8B57;
+            border-radius: 8px;
+            background: linear-gradient(45deg, #4682B4, #1E90FF);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+        }
+        
+        .instructions {
+            color: white;
+            text-align: center;
+            margin-top: 15px;
+            font-size: 14px;
+        }
+        
+        .game-over {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            display: none;
+            z-index: 1000;
+            border: 2px solid #ff4444;
+        }
+        
+        .restart-btn {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 15px;
+            transition: background 0.3s;
+        }
+        
+        .restart-btn:hover {
+            background: #45a049;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="game-info">
+            <div>🐢 Score: <span id="score">0</span></div>
+            <div>🌊 Ocean Turtle Adventure</div>
+            <div>🎯 Avoid All Plastic!</div>
+        </div>
+        
+        <canvas id="gameCanvas" width="800" height="400"></canvas>
+        
+        <div class="instructions">
+            🏊‍♂️ Use ↑ ↓ arrow keys to swim and avoid plastic pollution! 
+            <br>🌱 Help save our ocean friend!
+        </div>
+    </div>
+    
+    <div class="game-over" id="gameOver">
+        <h2>🐢 Game Over!</h2>
+        <p>Our turtle friend couldn't avoid the plastic pollution...</p>
+        <p>Final Score: <span id="finalScore">0</span></p>
+        <button class="restart-btn" onclick="restartGame()">🔄 Swim Again</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Game state
+        let gameRunning = false;
+        let gameStarted = false;
+        let score = 0;
+        let gameSpeed = 2;
+        
+        // Turtle object
+        const turtle = {
+            x: 120,
+            y: canvas.height / 2,
+            width: 40,
+            height: 30,
+            speed: 5,
+            dy: 0
+        };
+        
+        // Arrays for game objects
+        let plasticItems = [];
+        let bubbles = [];
+        let seaweed = [];
+        
+        // Create initial seaweed
+        function createSeaweed() {
+            for (let i = 0; i < 5; i++) {
+                seaweed.push({
+                    x: Math.random() * canvas.width,
+                    y: canvas.height - 20 - Math.random() * 50,
+                    height: 30 + Math.random() * 40,
+                    sway: Math.random() * 0.02
+                });
+            }
+        }
+        
+        // Create bubbles
+        function createBubble() {
+            bubbles.push({
+                x: Math.random() * canvas.width,
+                y: canvas.height,
+                radius: 2 + Math.random() * 4,
+                speed: 0.5 + Math.random() * 1.5,
+                opacity: 0.3 + Math.random() * 0.4
+            });
+        }
+        
+        // Create plastic pollution
+        function createPlastic() {
+            const types = ['bottle', 'bag', 'can'];
+            const type = types[Math.floor(Math.random() * types.length)];
+            
+            plasticItems.push({
+                x: canvas.width,
+                y: Math.random() * (canvas.height - 100) + 50,
+                width: 25 + Math.random() * 20,
+                height: 25 + Math.random() * 20,
+                type: type,
+                rotation: Math.random() * Math.PI * 2
+            });
+        }
+        
+        // Draw turtle (much more visible)
+        function drawTurtle() {
+            // Draw turtle shadow for depth
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            ctx.fillRect(turtle.x + 2, turtle.y + 2, turtle.width, turtle.height);
+            
+            // Draw turtle body (shell) - bright green
+            ctx.fillStyle = '#32CD32';
+            ctx.beginPath();
+            ctx.ellipse(turtle.x + turtle.width/2, turtle.y + turtle.height/2, turtle.width/2, turtle.height/2, 0, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            // Draw shell outline
+            ctx.strokeStyle = '#228B22';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            // Draw shell pattern with bright colors
+            ctx.fillStyle = '#FFD700';
+            // Center hexagon
+            ctx.fillRect(turtle.x + 15, turtle.y + 10, 10, 10);
+            // Side hexagons
+            ctx.fillRect(turtle.x + 8, turtle.y + 8, 6, 6);
+            ctx.fillRect(turtle.x + 26, turtle.y + 8, 6, 6);
+            ctx.fillRect(turtle.x + 8, turtle.y + 16, 6, 6);
+            ctx.fillRect(turtle.x + 26, turtle.y + 16, 6, 6);
+            
+            // Draw head - very visible
+            ctx.fillStyle = '#90EE90';
+            ctx.beginPath();
+            ctx.ellipse(turtle.x + turtle.width + 8, turtle.y + turtle.height/2, 8, 6, 0, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            // Draw head outline
+            ctx.strokeStyle = '#228B22';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // Draw eye - big and visible
+            ctx.fillStyle = '#000000';
+            ctx.beginPath();
+            ctx.arc(turtle.x + turtle.width + 10, turtle.y + turtle.height/2 - 2, 3, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            // White eye highlight
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.arc(turtle.x + turtle.width + 11, turtle.y + turtle.height/2 - 3, 1, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            // Draw flippers - bright and animated
+            ctx.fillStyle = '#228B22';
+            const flapOffset = Math.sin(Date.now() * 0.01) * 3;
+            
+            // Top flipper
+            ctx.fillRect(turtle.x - 10, turtle.y + 3 + flapOffset, 15, 8);
+            // Bottom flipper  
+            ctx.fillRect(turtle.x - 10, turtle.y + 19 - flapOffset, 15, 8);
+            // Back flippers
+            ctx.fillRect(turtle.x + turtle.width - 8, turtle.y + 2 + flapOffset/2, 12, 6);
+            ctx.fillRect(turtle.x + turtle.width - 8, turtle.y + 22 - flapOffset/2, 12, 6);
+        }
+        
+        // Draw plastic items
+        function drawPlastic(plastic) {
+            ctx.save();
+            ctx.translate(plastic.x + plastic.width/2, plastic.y + plastic.height/2);
+            ctx.rotate(plastic.rotation);
+            
+            if (plastic.type === 'bottle') {
+                // Plastic bottle
+                ctx.fillStyle = '#ff6b6b';
+                ctx.fillRect(-plastic.width/2, -plastic.height/2, plastic.width, plastic.height);
+                ctx.fillStyle = '#ff4444';
+                ctx.fillRect(-plastic.width/2, -plastic.height/2, plastic.width, plastic.height/4);
+            } else if (plastic.type === 'bag') {
+                // Plastic bag
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.fillRect(-plastic.width/2, -plastic.height/2, plastic.width, plastic.height);
+                ctx.strokeStyle = '#cccccc';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(-plastic.width/2, -plastic.height/2, plastic.width, plastic.height);
+            } else {
+                // Can
+                ctx.fillStyle = '#silver';
+                ctx.fillRect(-plastic.width/2, -plastic.height/2, plastic.width, plastic.height);
+                ctx.fillStyle = '#444';
+                ctx.fillRect(-plastic.width/2, -plastic.height/2 + plastic.height/3, plastic.width, 3);
+            }
+            ctx.restore();
+        }
+        
+        // Draw seaweed
+        function drawSeaweed() {
+            seaweed.forEach(weed => {
+                ctx.strokeStyle = '#228B22';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                const swayOffset = Math.sin(Date.now() * weed.sway) * 10;
+                ctx.moveTo(weed.x, canvas.height);
+                ctx.quadraticCurveTo(
+                    weed.x + swayOffset, 
+                    weed.y + weed.height/2, 
+                    weed.x + swayOffset/2, 
+                    weed.y
+                );
+                ctx.stroke();
+            });
+        }
+        
+        // Draw bubbles
+        function drawBubbles() {
+            bubbles.forEach(bubble => {
+                ctx.globalAlpha = bubble.opacity;
+                ctx.fillStyle = '#87CEEB';
+                ctx.beginPath();
+                ctx.arc(bubble.x, bubble.y, bubble.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            });
+        }
+        
+        // Update game objects
+        function update() {
+            if (!gameRunning) return;
+            
+            // Update turtle position
+            turtle.y += turtle.dy;
+            turtle.y = Math.max(0, Math.min(canvas.height - turtle.height, turtle.y));
+            
+            // Update plastic items
+            plasticItems.forEach(plastic => {
+                plastic.x -= gameSpeed;
+                plastic.rotation += 0.02;
+            });
+            
+            // Remove off-screen plastic and add score
+            plasticItems = plasticItems.filter(plastic => {
+                if (plastic.x + plastic.width < 0) {
+                    score += 10;
+                    return false;
+                }
+                return true;
+            });
+            
+            // Update bubbles
+            bubbles.forEach(bubble => {
+                bubble.y -= bubble.speed;
+            });
+            bubbles = bubbles.filter(bubble => bubble.y > -10);
+            
+            // Check collisions
+            plasticItems.forEach((plastic, index) => {
+                if (turtle.x < plastic.x + plastic.width &&
+                    turtle.x + turtle.width > plastic.x &&
+                    turtle.y < plastic.y + plastic.height &&
+                    turtle.y + turtle.height > plastic.y) {
+                    
+                    // Collision detected - game over immediately
+                    gameOver();
+                }
+            });
+            
+            // Increase difficulty
+            if (score > 0 && score % 100 === 0) {
+                gameSpeed += 0.1;
+            }
+            
+            // Update UI
+            document.getElementById('score').textContent = score;
+        }
+        
+        // Draw everything
+        function draw() {
+            // Clear canvas with ocean gradient
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#87CEEB');
+            gradient.addColorStop(0.5, '#4682B4');
+            gradient.addColorStop(1, '#191970');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw ocean elements
+            drawSeaweed();
+            drawBubbles();
+            
+            // Always draw the turtle (even before game starts)
+            drawTurtle();
+            
+            // Draw plastic items only when game is running
+            if (gameRunning) {
+                plasticItems.forEach(drawPlastic);
+            }
+            
+            // Draw start message if game hasn't started
+            if (!gameStarted) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = 'bold 36px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('🐢 TURTLE OCEAN ADVENTURE', canvas.width/2, canvas.height/2 - 50);
+                
+                ctx.font = 'bold 24px Arial';
+                ctx.fillText('Press ↑ or ↓ to Start Swimming!', canvas.width/2, canvas.height/2);
+                
+                ctx.font = '18px Arial';
+                ctx.fillText('Avoid the plastic pollution to save our turtle friend!', canvas.width/2, canvas.height/2 + 40);
+            }
+        }
+        
+        // Game over
+        function gameOver() {
+            gameRunning = false;
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('gameOver').style.display = 'block';
+        }
+        
+        // Restart game
+        function restartGame() {
+            gameRunning = false;
+            gameStarted = false;
+            score = 0;
+            gameSpeed = 2;
+            turtle.x = 120;
+            turtle.y = canvas.height / 2;
+            turtle.dy = 0;
+            plasticItems = [];
+            bubbles = [];
+            document.getElementById('gameOver').style.display = 'none';
+        }
+        
+        // Start plastic spawning
+        function startPlasticSpawning() {
+            // Spawn objects
+            const plasticInterval = setInterval(() => {
+                if (gameRunning && Math.random() < 0.7) {
+                    createPlastic();
+                } else if (!gameRunning) {
+                    clearInterval(plasticInterval);
+                }
+            }, 2000);
+            
+            const bubbleInterval = setInterval(() => {
+                if (Math.random() < 0.3) {
+                    createBubble();
+                } else if (!gameRunning && !gameStarted) {
+                    clearInterval(bubbleInterval);
+                }
+            }, 500);
+        }
+        
+        // Game loop
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Event listeners
+        document.addEventListener('keydown', (e) => {
+            switch(e.key) {
+                case 'ArrowUp':
+                case 'ArrowDown':
+                    // Start game on first arrow key press
+                    if (!gameStarted) {
+                        gameStarted = true;
+                        gameRunning = true;
+                        // Start spawning plastic
+                        startPlasticSpawning();
+                    }
+                    
+                    if (gameRunning) {
+                        if (e.key === 'ArrowUp') {
+                            turtle.dy = -turtle.speed;
+                        } else {
+                            turtle.dy = turtle.speed;
+                        }
+                    }
+                    e.preventDefault();
+                    break;
+            }
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                turtle.dy = 0;
+                e.preventDefault();
+            }
+        });
+        
+        // Spawn objects
+        setInterval(() => {
+            if (gameRunning && Math.random() < 0.7) {
+                createPlastic();
+            }
+        }, 2000);
+        
+        setInterval(() => {
+            if (Math.random() < 0.3) {
+                createBubble();
+            }
+        }, 500);
+        
+        // Initialize game
+        createSeaweed();
+        gameLoop();
+    </script>
+</body>
+</html>
